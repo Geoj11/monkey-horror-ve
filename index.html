@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Monke Nightfall</title>
@@ -291,11 +292,18 @@ function frame(){
   renderer.render(scene,camera);
 }
 
+const fail=t=>{$('info').textContent=t;$('info').style.color='#ff8a70';$('menu').style.display='';$('go').disabled=false};
+if(location.protocol=='file:')fail('This page was opened as a file, so it has no server to join. Run "npm start" and open http://localhost:3000, or use your hosted https address.');
 $('go').onclick=async()=>{
-  $('go').disabled=true;startAudio();
-  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch{}
+  if(location.protocol=='file:')return;
+  $('go').disabled=true;$('info').textContent='Joining. If asked, allow or block the microphone.';startAudio();
+  try{mic=await Promise.race([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}),new Promise(r=>setTimeout(r,8000))])}catch{}
   ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host);
   let queue=Promise.resolve();
   ws.onmessage=e=>queue=queue.then(()=>onMsg(JSON.parse(e.data))).catch(console.error);
   ws.onopen=()=>{net({t:'join',room:$('room').value.toUpperCase(),cfg:{map:'Mall',mode:'Lobby',seed:1}});
     $('menu').style.display='none';document.body.append(VRButton.createButton(renderer));renderer.setAnimationLoop(frame)};
+  ws.onclose=()=>{renderer.setAnimationLoop(null);renderer.xr.getSession()?.end();
+    fail(me?'Lost the connection to the server. Reload the page to rejoin.':'Could not join. Check that server.js is running at this address (static hosts such as GitHub Pages cannot run it), or that the room is not full, then reload.')};
+};
+</script></body></html>
