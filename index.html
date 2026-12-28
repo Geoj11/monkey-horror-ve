@@ -33,7 +33,7 @@ let prof={name:'Monke',color:'#8a5a32',hat:'None',smooth:false};
 try{Object.assign(prof,JSON.parse(localStorage.getItem('monke')))}catch{}
 prof.owned??=['None',prof.hat];prof.coins??=0;const today=new Date().toDateString();if(prof.day!=today){prof.day=today;prof.coins+=100;try{localStorage.setItem('monke',JSON.stringify(prof))}catch{}}
 prof.q??={};prof.found??=[];if(prof.qday!=today){prof.qday=today;prof.q={};prof.found=[]}
-const QUESTS={gifts:['Find 3 presents in the mall',3,40],notes:['Pick up 3 notes',3,50],survive:['Survive a round',1,70],hunt:['As the monster, catch 2',2,90],city:['Visit the city',1,30],climb:['Climb up high',1,40],den:['Visit the monster area',1,30],shop:['Buy or wear a cosmetic',1,30]};
+const QUESTS={gifts:['Find 3 presents in the mall',3,40],notes:['Collect 3 map items',3,50],survive:['Survive a round',1,70],hunt:['As the monster, catch 2',2,90],city:['Visit the city',1,30],climb:['Climb up high',1,40],den:['Visit the monster area',1,30],shop:['Buy or wear a cosmetic',1,30]};
 const DAILY=[0,1,2].map(i=>{const k=Object.keys(QUESTS);return k[((new Date(today)/864e5|0)*3+i)%k.length]});
 const GM={'Night Ape':['#26222c','None',0xaa44ff,0],Bloodfur:['#6a1414','Horns',0xff2000,300],Frostbite:['#a8c8e0','Antlers',0x00ddff,400],Venom:['#2e5a1e','Headphones',0x88ff00,500],'Bone King':['#3a342c','Crown',0xff8800,600],Inferno:['#3a1008','Flames',0xffee00,800]};
 const keep=()=>{try{localStorage.setItem('monke',JSON.stringify(prof))}catch{}};
@@ -55,7 +55,7 @@ const cube=(w,h,d,c,p,x,y,z)=>mesh(new RoundedBoxGeometry(w,h,d,2,Math.min(w,h,d
 // ---------- world ----------
 let bottom=0, world, boxes=[], notes=[], secret, lamps, cfg, seed=1;
 const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
-const spot=()=>{let p;do p=V((rnd()-.5)*60,0,(rnd()-.5)*60);while(p.length()<5||(p.x>25&&p.z>23)||boxes.some(b=>b.distanceToPoint(p.clone().setY(.5))<.8));return p};
+const spot=()=>{let p;do p=V((rnd()-.5)*130,0,(rnd()-.5)*130);while(p.length()<5||(p.x>25&&p.z>23)||boxes.some(b=>b.distanceToPoint(p.clone().setY(.5))<.8));return p};
 const grain=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#ddd';g.fillRect(0,0,256,256);
   for(let i=0;i<5000;i++){const v=120+Math.random()*135|0;g.fillStyle=`rgba(${v},${v},${v},.5)`;g.beginPath();g.arc(Math.random()*256,Math.random()*256,Math.random()*3,0,7);g.fill()}
   const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(6,6);t.colorSpace=T.SRGBColorSpace;return t})();
@@ -72,12 +72,14 @@ function tex(k){if(k=='plain')return grain;if(cache[k])return cache[k];const c=d
   const t=grain.clone();t.source=new T.Source(c);t.needsUpdate=true;return cache[k]=t}
 const LOOK={'Haunted Forest':['plain','wood'],'Abandoned Hospital':['tile','tile'],'Haunted School':['wood','brick'],'Underground Facility':['concrete','concrete'],'Abandoned Factory':['concrete','brick'],Backrooms:['plain','paper'],Mall:['checker','plank'],'Science Factory':['tile','concrete']};
 const surf=(c,k=wallKind)=>new T.MeshStandardMaterial({color:c,map:tex(k),bumpMap:k=='checker'||k=='plank'?null:tex(k),bumpScale:2,roughness:k=='checker'?.35:.85});
-const solid=(x,y,z,w,h,d)=>{boxes.push(new T.Box3(V(x-w/2,y-h/2,z-d/2),V(x+w/2,y+h/2,z+d/2)))};
+let grid=null;
+function cells(p){if(!grid){grid={};for(const b of boxes)for(let i=Math.floor((b.min.x-1)/8);i<=Math.floor((b.max.x+1)/8);i++)for(let j=Math.floor((b.min.z-1)/8);j<=Math.floor((b.max.z+1)/8);j++)(grid[i+','+j]??=[]).push(b)}return grid[Math.floor(p.x/8)+','+Math.floor(p.z/8)]||[]}
+const solid=(x,y,z,w,h,d)=>{grid=null;boxes.push(new T.Box3(V(x-w/2,y-h/2,z-d/2),V(x+w/2,y+h/2,z+d/2)))};
 const wallAt=(x,y,z,w,h,d,c)=>{solid(x,y,z,w,h,d);return cube(w,h,d,surf(c),world,x,y,z)};
 const cyl=()=>new T.CylinderGeometry(.4,.5,1,14), orb=()=>new T.IcosahedronGeometry(.5,2), slab=()=>new RoundedBoxGeometry(1,1,1,3,.12);
 // visible parts of each prop: [shape, colour, x, y, z, width, height, depth]
 const PROPS={
- 'Haunted Forest':[[cyl,0x3a281a,0,3,0,1,6,1],[orb,0x0f2414,0,5.4,0,3.2,1.6,3.2],[orb,0x142a17,.6,4.7,.4,2,1.2,2]],
+ 'Haunted Forest':[[cyl,0x3a281a,0,6,0,1.3,12,1.3],[orb,0x0f2414,0,11,0,4.5,2.5,4.5],[orb,0x142a17,.8,9.6,.5,3,1.8,3]],
  'Abandoned Hospital':[[slab,0xc8d0c8,0,.5,0,1,.25,2.2],[orb,0xe8e8e0,0,.68,-.8,.7,.22,.45],[cyl,0x707878,-.4,.2,.9,.1,.4,.1],[cyl,0x707878,.4,.2,-.9,.1,.4,.1],[cyl,0x707878,.4,.2,.9,.1,.4,.1],[cyl,0x707878,-.4,.2,-.9,.1,.4,.1]],
  'Haunted School':[[slab,0x7a5228,0,.75,0,1.2,.1,.8],[cyl,0x333333,-.5,.37,-.3,.09,.75,.09],[cyl,0x333333,.5,.37,.3,.09,.75,.09],[cyl,0x333333,.5,.37,-.3,.09,.75,.09],[cyl,0x333333,-.5,.37,.3,.09,.75,.09]],
  'Underground Facility':[[cyl,0x2a6a60,0,.8,0,1.4,1.6,1.4],[orb,0x55b0a0,0,1.6,0,1.1,.7,1.1],[cyl,0x50565c,0,3.8,0,.3,4.4,.3]],
@@ -86,22 +88,45 @@ const PROPS={
 function build(){
   if(world)scene.remove(world);world=new T.Group();scene.add(world);boxes=[];notes=[];pads=[];secret=null;seed=cfg.seed;
   const [fog,floor,wall,amb,ps,,n]=MAPS[cfg.map], mall=cfg.map=='Mall';
-  scene.background=new T.Color(fog);scene.fog=new T.FogExp2(fog,mall?.035:.085);
-  wallKind=LOOK[cfg.map][1];lamps=new T.HemisphereLight(mall?0xfff0e0:0xaabbdd,mall?0xc09878:0x554433,amb*2);world.add(lamps);const sun=new T.DirectionalLight(0xfff0dd,.8);sun.position.set(6,14,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;sun.shadow.normalBias=.04;Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,far:60});world.add(sun);
-  bottom=0;const H=32;mobs.slice(1).forEach(m=>scene.remove(m));mobs=[monster];Object.values(suits).forEach(m=>scene.remove(m));suits={};world.userData.anim=[];if(cfg.map=='Science Factory')return factory(floor,wall);cube(2*H,.5,2*H,surf(floor,LOOK[cfg.map][0]),world,0,-.25,0);if(!mall)wallAt(0,6.25,0,2*H,.5,2*H,cfg.map=='Haunted Forest'?0x0a160c:wall);
-  for(const e of[-H,H]){if(!mall||e>0)wallAt(e,3,0,.5,6,2*H,wall);wallAt(0,3,e,2*H,6,.5,wall)}
+  scene.background=new T.Color(fog);scene.fog=new T.FogExp2(fog,mall?.035:.045);
+  wallKind=LOOK[cfg.map][1];lamps=new T.HemisphereLight(mall?0xfff0e0:0xaabbdd,mall?0xc09878:0x554433,amb*(mall?2:3.2));world.add(lamps);const sun=new T.DirectionalLight(0xfff0dd,.8);sun.position.set(6,14,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;sun.shadow.normalBias=.04;Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,far:60});world.add(sun);
+  bottom=0;const H=cfg.map=='Mall'?32:70, hh=cfg.map=='Mall'?6:14;grid=null;mobs.slice(1).forEach(m=>scene.remove(m));mobs=[monster];Object.values(suits).forEach(m=>scene.remove(m));suits={};world.userData.anim=[];if(cfg.map=='Science Factory')return factory(floor,wall);cube(2*H,.5,2*H,surf(floor,LOOK[cfg.map][0]),world,0,-.25,0);if(!mall)wallAt(0,hh+.25,0,2*H,.5,2*H,cfg.map=='Haunted Forest'?0x0a160c:wall);
+  for(const e of[-H,H]){if(!mall||e>0)wallAt(e,hh/2,0,.5,hh,2*H,wall);wallAt(0,hh/2,e,2*H,hh,.5,wall)}
   setMonster(cfg.map);
-  for(let x=5-H;x<H;x+=10)for(let z=5-H;z<H;z+=10)ball(.3,new T.MeshBasicMaterial({color:cfg.map=='Haunted Forest'?0x334466:0xfff0c0}),world,x,5.9,z).scale.y=.3;
+  {const lights=[];for(let x=5-H;x<H;x+=14)for(let z=5-H;z<H;z+=14)lights.push([x,hh-.15,z,.35,.1,.35]);many(new T.IcosahedronGeometry(1,1),new T.MeshBasicMaterial({color:cfg.map=='Haunted Forest'?0x556699:0xfff0c0}),lights)}
   if(mall)return buildMall();
-  if(cfg.map!='Haunted Forest')for(let x=-24;x<=24;x+=8)for(let z=-24;z<=24;z+=8)if(rnd()<.6)rnd()<.5?wallAt(x,1.75,z,5,3.5,.35,wall):wallAt(x,1.75,z,.35,3.5,5,wall);
-  const spots=[];for(let i=0;i<n*2;i++){const p=spot();spots.push(p);solid(p.x,ps[1]/2,p.z,...ps)}
+  if(!mall)rooms(wall);
+  const spots=[];for(let i=0;i<n*4;i++){const p=spot();spots.push(p);solid(p.x,ps[1]/2,p.z,...ps)}
   for(const [shape,c,x,y,z,w,h,d] of PROPS[cfg.map]){const im=new T.InstancedMesh(shape(),surf(c),spots.length),o=new T.Object3D();
     spots.forEach((p,i)=>{o.position.set(p.x+x,y,p.z+z);o.scale.set(w,h,d);o.updateMatrix();im.setMatrixAt(i,o.matrix)});world.add(im)}
-  for(let i=0;i<5;i++){const p=spot();notes.push(cube(.25,.32,.03,new T.MeshBasicMaterial({color:0xffeeaa}),world,p.x,.7,p.z))}
+  for(let i=0;i<5;i++){let p;do p=spot();while(p.length()>40);const g=collectible(ITEMS[cfg.map][1]);g.position.set(p.x,.8,p.z);world.add(g);notes.push(g);world.userData.anim.push(t=>{g.rotation.y=t*1.5;g.position.y=.8+Math.sin(t*2+i)*.1})}
   wallAt(26,1.5,28,.3,3,8,wall);wallAt(31,1.5,24,2,3,.3,wall);wallAt(27,1.5,24,2,3,.3,wall);
   const door=wallAt(29,1.5,24,2,3,.3,0x441515);secret={box:boxes.at(-1),mesh:door};
   ball(.3,new T.MeshBasicMaterial({color:0xffcc22}),world,29,1,29);
 }
+const ITEMS={'Haunted Forest':['glowing mushrooms','mushroom'],'Abandoned Hospital':['medicine bottles','bottle'],'Haunted School':['lost books','book'],'Underground Facility':['keycards','card'],'Abandoned Factory':['brass gears','gear'],Backrooms:['old tapes','tape']};
+function collectible(k){const g=new T.Group(),lit=c=>new T.MeshBasicMaterial({color:c}),b=(w,h,d,c,y=0,x=0,z=0)=>cube(w,h,d,lit(c),g,x,y,z);
+  if(k=='mushroom'){mesh(new T.CylinderGeometry(.05,.07,.2,8),lit(0xeee8d0),g);ball(.15,lit(0x40ffb0),g,0,.14,0).scale.y=.6}
+  if(k=='bottle'){mesh(new T.CylinderGeometry(.1,.1,.24,10),lit(0xff9020),g);mesh(new T.CylinderGeometry(.11,.11,.07,10),lit(0xffffff),g,0,.16,0)}
+  if(k=='book'){b(.26,.34,.09,0xc02838);b(.23,.3,.1,0xfff0d0,0,.03)}
+  if(k=='card'){b(.32,.2,.02,0x30b0ff);b(.32,.05,.03,0x101828,.04)}
+  if(k=='gear'){mesh(new T.TorusGeometry(.13,.05,6,8),lit(0xffc040),g);for(let i=0;i<8;i++)b(.06,.06,.08,0xffc040,Math.sin(i*.785)*.19,Math.cos(i*.785)*.19)}
+  if(k=='tape'){b(.34,.2,.07,0xe8e040);for(const x of[-.07,.07])ball(.04,lit(0x101010),g,x,0,.04)}
+  return g}
+// rooms with doorways, plus furniture that suits each map
+function rooms(wall){const forest=cfg.map=='Haunted Forest', h=forest?4:14, walls=[], things=[];
+  const add=(x,y,z,w,hh,d)=>{solid(x,y,z,w,hh,d);walls.push([x,y,z,w,hh,d])};
+  for(let cx=-56;cx<=56;cx+=14)for(let cz=-56;cz<=56;cz+=14){
+    if(Math.hypot(cx,cz)<10||Math.hypot(cx+20,cz+20)<12||(cx>18&&cz>18&&cx<36&&cz<36)||rnd()>(forest?.25:.7))continue;
+    for(const [dx,dz] of[[0,-4.5],[0,4.5],[-4.5,0],[4.5,0]]){const open=rnd(), along=dx==0, put=(o,len,y,tall)=>add(cx+dx+(along?o:0),y,cz+dz+(along?0:o),along?len:.35,tall,along?.35:len);
+      if(open<.2)continue;if(open<.75){for(const e of[-1,1])put(e*2.9,3.2,h/2,h);put(0,2.6,(h+3)/2,h-3)}else put(0,9,h/2,h)}
+    for(let i=0;i<3;i++)things.push([cx-3+i*3,cz-3.4])}
+  const im=new T.InstancedMesh(new T.BoxGeometry(),surf(forest?0x5a3a22:wall,forest?'wood':wallKind),walls.length),o=new T.Object3D();
+  walls.forEach(([x,y,z,w,tall,d],i)=>{o.position.set(x,y,z);o.scale.set(w,tall,d);o.updateMatrix();im.setMatrixAt(i,o.matrix)});world.add(im);
+  const [w,t,d,c]={'Haunted Forest':[1.4,.9,1,0x5a5e58],'Abandoned Hospital':[.9,2,.7,0xdde4e0],'Haunted School':[1.8,2.3,.6,0x3a6a8a],'Underground Facility':[1.6,1.3,.8,0x50606a],'Abandoned Factory':[1.3,1.3,1.3,0x8a6a38],Backrooms:[.8,1,.8,0x8a7a30]}[cfg.map];
+  things.forEach(([x,z])=>solid(x,t/2,z,w,t,d));
+  many(forest?new T.IcosahedronGeometry(.6,0):new RoundedBoxGeometry(1,1,1,2,.06),surf(c,'plain'),things.map(([x,z])=>[x,t/2,z,w,t,d]));
+  many(new T.BoxGeometry(),surf(0x222428,'plain'),things.map(([x,z])=>[x,t*.65,z+d/2,w*.75,.08,.06]))}
 function factory(floor,wall){
   bottom=-5;const H=24, A=world.userData.anim, glow=new T.MeshStandardMaterial({color:0x44ff88,emissive:0x22aa55,transparent:true,opacity:.75});
   cube(48,.4,48,surf(0x222a26,'concrete'),world,0,-5.2,0);wallAt(0,10.25,0,48,.5,48,wall);
@@ -122,7 +147,7 @@ function factory(floor,wall){
   for(const k of['Frostbite','Venom']){const g=new T.Group();g.add(ape(k));scene.add(g);mobs.push(g)}
   mobs.forEach((g,i)=>{g.position.set(-18,[0,-5,5][i],-18);g.visible=true})
 }
-function shade(){world.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial){o.receiveShadow=true;o.castShadow=o.isInstancedMesh||(o.position.y>.1&&o.position.y<5.5)}});renderer.shadowMap.needsUpdate=true}
+function shade(){if(cfg.map!='Mall'&&cfg.map!='Science Factory'){renderer.shadowMap.needsUpdate=true;return}world.traverse(o=>{if(o.isMesh&&o.material.isMeshStandardMaterial){o.receiveShadow=true;o.castShadow=o.isInstancedMesh||(o.position.y>.1&&o.position.y<5.5)}});renderer.shadowMap.needsUpdate=true}
 function many(geo,m,list){const im=new T.InstancedMesh(geo,m,list.length),o=new T.Object3D();list.forEach(([x,y,z,sx=1,sy=sx,sz=sx,ry=0],i)=>{o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.y=ry;o.updateMatrix();im.setMatrixAt(i,o.matrix)});world.add(im);return im}
 function canvasMat(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;draw(c.getContext('2d'),t);return new T.MeshBasicMaterial({map:t,transparent:true,fog:false})}
 let envMap;
@@ -226,7 +251,7 @@ function buildMall(){
   cave(-9,'Cave to the city');cave(9,'Cave to game modes');
   const button=(x,z,text,c,run,face=0)=>{wallAt(x,.3,z,.3,.6,.3,0x333844);pad(x,.7,z,.6,.2,.4,c,run);sign(text,1.4,.3,x,1.15,z,face)};
   const jump=z=>{rig.position.set(0,0,z);vel.set(0,0,0);for(const h of hands)h.n=null};
-  button(-2,-3,'Teleport to maps',0x2266cc,()=>jump(23));button(2,-3,'Be the monster',0xaa1111,beMonster);
+  button(-2,-3,'Teleport to maps',0x2266cc,()=>jump(23));
   for(const z of[16,30])wallAt(0,3,z,18,6,.3,0x39344a);
   Object.keys(PROPS).forEach((k,i)=>{const x=-7.5+i*3;option('map',k,[x,1.1,29.7,2.2,2.2,.2],MAPS[k][2],[x,2.6,29.6,Math.PI,2.8])});
   board=sign('Touch a map to vote',7,.7,0,4,29.7,Math.PI);button(0,19,'Back to the mall',0x2266cc,()=>jump(0),Math.PI);
@@ -250,20 +275,25 @@ function buildMall(){
     const has=()=>!cost||prof.owned.includes(k), p=pad(x,.3,13.5,1.5,.22,.1,0x771111,()=>{if(!has()){if(prof.coins<cost)return say('Not enough night coins');prof.coins-=cost;prof.owned.push(k)}
       prof.skin=k;keep();say(k+' selected')},()=>(prof.skin||'Night Ape')==k), label=sign(k,1.5,.25,x,.3,13.43,Math.PI);
     p.count=()=>label(has()?k:`${k}: ${cost}`)});
-  wallAt(17,.3,0,.3,.6,.3,0x333844);pad(17,.7,0,.4,.2,.9,0xaa1111,beMonster);sign('Be the monster',2,.4,17,1.2,0,-Math.PI/2);
+  let choosing=false;const panels=[];
+  wallAt(16,.3,0,.3,.6,.3,0x333844);pad(16,.7,0,.5,.2,.9,0xaa1111,()=>{choosing=!choosing;if(!choosing)delete vote.boss;panels.forEach(m=>m.visible=choosing);say(choosing?'Pick Backrooms, School or Forest':'Cancelled')},()=>choosing);
+  sign('Be the monster',2,.4,16,1.15,0,-Math.PI/2);
+  [['Backrooms','Backrooms'],['School','Haunted School'],['Forest','Haunted Forest']].forEach(([name,map],i)=>{const z=-1.6+i*1.6;
+    const p=pad(17.4,.9,z,.15,.6,1.2,0x553388,()=>{if(!choosing)return;vote.boss=map;vote.skin=prof.skin||'Night Ape';say('You voted to be the monster in '+name)},()=>vote.boss==map);
+    sign(name,1.2,.3,17.3,1.45,z,-Math.PI/2);panels.push(p.mesh,world.children.at(-1))});
+  panels.forEach(m=>m.visible=false);
   for(let i=0;i<14;i++){const x=11+i*1.2,z=i%2?-9:5,c=new T.Group();c.position.set(x,6,z);world.add(c);
     for(let k=0;k<8+i%5;k++)mesh(new T.TorusGeometry(.09,.025,6,10),0x55555c,c,0,-k*.15,0).rotation.y=k%2*1.57;ball(.17,0xd8d0b8,c,0,-(8+i%5)*.15,0);A.push(t=>c.rotation.z=Math.sin(t+i)*.12)}
   for(const x of[12,19,26])for(const z of[-14.7,14.7]){const l=ball(.2,new T.MeshBasicMaterial({color:0xff1808}),world,x,3.2,z);A.push(t=>l.scale.setScalar(.7+Math.random()*.6))}
-  // door to the science factory: push it open, then walk through
-  const hinge=new T.Group();hinge.position.set(4.8,0,9.45);world.add(hinge);
-  const door=pad(5.5,1.1,9.45,1.4,2.2,.12,0x3a1c10,()=>{const u=world.userData;if(u.open)return;u.open=1;boxes.splice(boxes.indexOf(solidDoor),1);sound(door.mesh.position,500,1.2,2)});
-  const solidDoor=boxes.at(-1);hinge.attach(door.mesh);ball(.07,0xd8b040,door.mesh,.5,0,-.12);
-  A.push(()=>{if(world.userData.open)hinge.rotation.y+=(-1.8-hinge.rotation.y)*.06});
+  const gate=new T.Group(),steel=new T.MeshStandardMaterial({color:0x8a9098,metalness:.8,roughness:.35,envMap});world.add(gate);
+  for(let k=0;k<8;k++)cube(.07,2.2,.08,steel,gate,4.9+k*.172,1.1,9.45);
+  for(const y of[.12,1.1,2.12]){cube(1.4,.14,.1,0xe0b020,gate,5.5,y,9.45);for(let k=0;k<6;k++)cube(.07,.15,.11,0x141414,gate,4.97+k*.22,y,9.45).rotation.z=.6}
+  cube(2.9,.16,.2,0x33363c,world,6.2,2.3,9.45);
+  let shut=null;const close=()=>{solid(5.5,1.1,9.45,1.4,2.2,.14);shut=boxes.at(-1)};close();
+  pad(4.35,.8,9.15,.3,.3,.15,0xd02020,()=>{const u=world.userData;u.open=!u.open;u.sent=0;if(u.open){boxes.splice(boxes.indexOf(shut),1);grid=null}else close();sound(V(5.5,1,9.4),700,1.4,2)},()=>world.userData.open);
+  A.push(()=>gate.position.x+=((world.userData.open?1.45:0)-gate.position.x)*.05);
   for(const x of[4.7,6.3])wallAt(x,1.5,11,.2,3,3,0x101010);
-  const face=new T.Group();face.position.set(5.5,3.2,9.15);face.rotation.y=Math.PI;world.add(face);
-  ball(.7,0x5a4a30,face,0,0,-.2).scale.z=.5;ball(.34,0xa02828,face,0,-.15,.1).scale.set(.75,1.3,1);
-  for(const e of[-1,1]){ball(.18,0x3060a0,face,e*.29,-.2,.1).scale.set(.6,1.6,.8);ball(.08,new T.MeshBasicMaterial({color:0xffcc00}),face,e*.2,.2,.25);mesh(new T.ConeGeometry(.05,.25,8),0xeee4c8,face,e*.18,-.55,.3).rotation.z=Math.PI}
-  sign('Science factory: push the door',2.6,.3,5.5,4.1,9.2,Math.PI);
+  sign('Science factory: press the red button',2.8,.3,5.5,2.75,9.2,Math.PI);
   // window over the skyline
   wallAt(-32,.2,0,.4,.4,64,0x333844);wallAt(-32,5.4,0,.4,1.2,64,0x333844);for(let z=-18;z<=18;z+=3)wallAt(-32,2.6,z,.2,4.4,.12,0x22252c);solid(-32,2.6,0,.1,4.4,64);
   cube(40,.4,80,new T.MeshBasicMaterial({color:0x0c1018,fog:false}),world,-52,-.3,0);
@@ -286,8 +316,10 @@ function buildMall(){
   const draw=mirror.onBeforeRender;mirror.onBeforeRender=(...a)=>{const me=self,v=me.g.visible;me.g.visible=me.head.visible=me.body.visible=true;draw(...a);me.head.visible=me.body.visible=false;me.g.visible=v};
 }
 function start(map,bosses){const c={map,mode:'Be the monster',bosses,seed:1+Math.floor(Math.random()*1e6)};net({t:'round',cfg:c});reset(c)}
-function lobby(dt,all){const voted=all.filter(p=>p.vote.map);if(!voted.length){left=null;return}
-  left??=15;if(voted.length==all.length)left=Math.min(left,4);if((left-=dt)>0)return;start(voted[Math.random()*voted.length|0].vote.map)}
+function lobby(dt,all){const bosses=all.filter(p=>p.vote.boss), voted=bosses.length?bosses:all.filter(p=>p.vote.map);if(!voted.length){left=null;return}
+  left??=15;if(voted.length==all.length)left=Math.min(left,4);if((left-=dt)>0)return;const pick=voted[Math.random()*voted.length|0].vote;
+  if(!bosses.length)return start(pick.map);
+  start(pick.boss,Object.fromEntries(bosses.slice(0,Math.max(1,all.length-1)).map(p=>[p.id,p.vote.skin])))}
 function req(map,skin,from=me){if(!isHost())return net({t:'req',map,skin});if(cfg.map=='Mall')start(map,skin&&{[from]:skin})}
 function beMonster(){if(players<2)return say('Be the monster needs 2 players');req('Science Factory',prof.skin||'Night Ape')}
 
@@ -439,7 +471,7 @@ async function onMsg(m){
   else if(m.t=='rtc'){const pc=connect(m.from);
     if(m.ice)await pc.addIceCandidate(m.ice).catch(()=>{});
     else{await pc.setRemoteDescription(m.sdp);if(m.sdp.type=='offer'){await pc.setLocalDescription(await pc.createAnswer());net({t:'rtc',to:m.from,sdp:pc.localDescription})}}}
-  else if(m.t=='p'){const P=peers[m.from]??={};if(!P.m||P.look!=m.look.join()){if(P.m)scene.remove(P.m.g);P.m=monke(...m.look);P.look=m.look.join()}if(cfg.bosses&&P.d?.st=='alive'&&m.st=='caught')gib(P.m);if(state=='monster'&&P.d?.st=='alive'&&(m.st=='caught'||m.st=='infected'))quest('hunt');P.d=m}
+  else if(m.t=='p'){const P=peers[m.from]??={};if(!P.m||P.look!=m.look.join()){if(P.m)scene.remove(P.m.g);P.m=monke(...m.look);P.look=m.look.join()}if(P.d?.st=='alive'&&m.st=='caught')gib(P.m);if(state=='monster'&&P.d?.st=='alive'&&(m.st=='caught'||m.st=='infected'))quest('hunt');P.d=m}
   else if(m.t=='leave'){const P=peers[m.id];if(P){P.pc?.close();P.voice?.disconnect();if(P.m)scene.remove(P.m.g);delete peers[m.id]}hostId=m.host}
   else if(m.t=='w'&&m.from==hostId){m.a.forEach((v,i)=>{if(mobs[i])mobs[i].userData.to=v});left=m.left;monster.rotation.y=m.ry;time=m.time;m.notes.forEach(take)}
   else if(m.t=='round'&&m.from==hostId)reset(m.cfg);
@@ -453,14 +485,24 @@ let time=0, state='alive', goal=V(), over=0, flash=0, nextScare=25, step=0, safe
 function reset(c){if(c.map=='Mall'&&cfg.map!='Mall'&&state=='alive'&&time>30)quest('survive');cfg=c;build();shade();torch.intensity=c.map=='Mall'?3:18;time=0;over=0;state=c.bosses?.[me]?'monster':'alive';safe=5;dress();rig.position.set(state=='monster'?-20:0,0,state=='monster'?-20:0);vel.set(0,0,0);monster.position.set(-18,0,-18);monTarget.copy(monster.position);history.length=0;vote={};left=null;goal.copy(monster.position);
   say(c.map=='Mall'?'Welcome to the mall. Vote for a map or be a monster.':state=='monster'?'You are the monster. Hunt them!':`${c.mode} in the ${c.map}`)}
 function take(i){const n=notes[i];if(!n||!n.visible)return;n.visible=false;sound(n.position,3000,.4,.6);
-  const left=notes.filter(x=>x.visible).length;if(secret){say(left?`${left} notes left`:'A door grinds open in the corner');
-  if(!left){boxes.splice(boxes.indexOf(secret.box),1);secret.mesh.visible=false}}}
-function caught(){if(state!='alive'||safe>0)return;state=cfg.mode=='Infection'?'infected':'caught';
-  flash=1;scare.visible=true;sound(null,5000,1.1,1);say(state=='infected'?'You are infected. Tag the others!':'Caught! You are a ghost until next round.')}
+  const left=notes.filter(x=>x.visible).length;if(secret){say(left?`${left} ${ITEMS[cfg.map][0]} left`:'A door grinds open in the corner');
+  if(!left){boxes.splice(boxes.indexOf(secret.box),1);grid=null;secret.mesh.visible=false}}}
+let grab=null;
+function ripple(m,t){m.traverse(o=>{if(o.isInstancedMesh){o.rotation.z=Math.sin(t*9+o.id)*.045;o.scale.setScalar(1+Math.sin(t*13+o.id)*.035)}})}
+function killShot(){let best=99,kind=cfg.map;const at=camera.getWorldPosition(V());
+  for(const g of mobs){const d=g.position.distanceTo(at);if(d<best){best=d;kind=g.children[0]?.userData.ape?'Abandoned Factory':g.children[0]?.userData.kind}}
+  const m=model(kind),hold=new T.Group();hold.add(m);hold.scale.setScalar(.55);camera.add(hold);grab={hold,m,t:0}}
+function grabStep(dt){const {hold,m}=grab,t=grab.t+=dt,k=Math.min(1,t/.45);
+  hold.position.set(t>.9?Math.sin(t*38)*.04:0,-m.userData.hy*.55-.1,-2.6+k*1.65);ripple(m,t*2);
+  m.children.forEach(c=>{if(c.userData.swing!=null)c.rotation.x=-1.5*k-(t>.9?Math.sin(t*20)*.25:0)});
+  if(t>1.2&&!grab.bit){grab.bit=1;flash=1;sound(null,900,1,2)}
+  if(t>2.4){camera.remove(hold);grab=null}}
+function caught(){if(state!='alive'||safe>0)return;killShot();state=cfg.mode=='Infection'?'infected':'caught';
+  sound(null,5000,1.1,1);say(state=='infected'?'You are infected. Tag the others!':'Caught! You are a ghost until next round.')}
 const sees=(a,b)=>{const d=b.clone().sub(a),len=d.length(),r=new T.Ray(a,d.normalize()),hit=V();return!boxes.some(x=>r.intersectBox(x,hit)&&hit.distanceTo(a)<len)};
 function chase(g,dt,alive){
   const u=g.userData, eyes=g.position.clone();eyes.y+=1.8;u.goal??=g.position.clone();
-  const wander=()=>u.goal.set((Math.random()-.5)*40,g.position.y,(Math.random()-.5)*40);
+  const wander=()=>{const a=alive[Math.random()*alive.length|0]?.pos||g.position,r=cfg.map=='Science Factory'?20:30;u.goal.set(T.MathUtils.clamp(a.x+(Math.random()-.5)*r,-65,65),g.position.y,T.MathUtils.clamp(a.z+(Math.random()-.5)*r,-65,65));if(cfg.map=='Science Factory')u.goal.clamp(V(-22,-5,-22),V(22,5,22))};
   let target,best=1e9;for(const p of alive){const d=p.pos.distanceTo(eyes);if(Math.abs(p.pos.y-g.position.y-1)<3&&d<best&&(d<3||(d<(p.torch?18:10)&&sees(eyes,p.pos)))){best=d;target=p}}
   if(target)u.goal.set(target.pos.x,g.position.y,target.pos.z);else if(g.position.distanceTo(u.goal)<1)wander();
   const dir=u.goal.clone().sub(g.position).setY(0).normalize(), speed=target?(g.children[0]?.userData.pace||3):1.5, before=g.position.clone(), y=g.position.y;
@@ -473,7 +515,7 @@ function hostAI(dt,everyone){
   if(cfg.map=='Mall')return lobby(dt,everyone);
   time+=dt;const alive=everyone.filter(p=>p.st=='alive');
   if(time>5){mobs.forEach(g=>chase(g,dt,alive));const c=claws(everyone);for(const p of alive)if(c.some(q=>near(p.pos,q)<.9))p.id==me?caught():net({t:'caught',to:p.id})}
-  if(!over&&time>8&&(time>240||!alive.length))over=time+6,say(alive.length?'Survivors win!':'The monsters win.');
+  if(!over&&time>8&&(time>240||(!alive.length&&!(everyone.length==1&&cfg.bosses))))over=time+6,say(alive.length?'Survivors win!':'The monsters win.');
   if(over&&time>over)start('Mall')
 }
 
@@ -481,7 +523,7 @@ function hostAI(dt,everyone){
 const vel=V(), UP=V(0,1,0);
 function collide(p,r){let n=null;
   if(p.y<bottom+r){p.y=bottom+r;n=V(0,1,0)}
-  for(const b of boxes){const c=b.clampPoint(p,V()),d=p.clone().sub(c),l=d.length();
+  for(const b of cells(p)){const c=b.clampPoint(p,V()),d=p.clone().sub(c),l=d.length();
     if(l>=r)continue;
     if(l>1e-5){d.divideScalar(l);p.copy(c).addScaledVector(d,r);n=d}
     else{let min=1e9,ax,s;for(const a of['x','y','z'])for(const k of[-1,1]){const q=Math.abs((k<0?b.min:b.max)[a]-p[a]);if(q<min){min=q;ax=a;s=k}}
@@ -491,14 +533,14 @@ const hands=[0,1].map(i=>{const g=renderer.xr.getControllerGrip(i),c=renderer.xr
   const vis=ball(.08,0x8a5a32,g,0,0,0), h={g,c,vis,side:i?'right':'left',pad:null,n:null,anchor:V(),last:V()};
   c.addEventListener('connected',e=>{h.side=e.data.handedness;h.pad=e.data.gamepad});
   return h});
-const torch=new T.SpotLight(0xfff2d0,18,35,.32,.7,.5);camera.add(torch,torch.target);torch.target.position.set(0,.12,-1);
+const torch=new T.SpotLight(0xfff2d0,30,45,.42,.6,.55);camera.add(torch,torch.target);torch.position.set(0,0,0);torch.target.position.set(0,0,-1);
 let turned=false;const history=[], monTarget=V();
 const keys={};onkeydown=onkeyup=e=>keys[e.code]=e.type=='keydown';
 function locomote(dt){
   vel.y-=9.8*dt;const move=V();let count=0;
   for(const h of hands){if(!h.n)continue;
     const local=h.g.position.clone().applyQuaternion(rig.quaternion);
-    if(!h.pad?.buttons[1]?.pressed&&(local.clone().sub(h.last).dot(h.n)>.0006||h.g.getWorldPosition(V()).distanceTo(h.anchor)>.45))h.n=null;
+    if(!h.pad?.buttons[1]?.pressed&&(local.clone().sub(h.last).dot(h.n)>.0006||h.n.y<.7||h.g.getWorldPosition(V()).distanceTo(h.anchor)>.45))h.n=null;
     else{if(!h.pad?.buttons[1]?.pressed&&Math.abs(h.n.y)<.5)h.anchor.y-=1.5*dt;move.add(h.anchor).sub(h.g.getWorldPosition(V()));count++}}
   if(count){move.divideScalar(count);rig.position.add(move);vel.copy(move).divideScalar(dt);history.push(vel.clone());if(history.length>6)history.shift()}
   else{if(history.length){vel.set(0,0,0);for(const v of history)vel.add(v);vel.divideScalar(history.length).multiplyScalar(1.25).clampLength(0,8);history.length=0}
@@ -508,7 +550,7 @@ function locomote(dt){
   rig.updateMatrixWorld(true);
   for(const h of hands){
     const p=h.g.getWorldPosition(V());h.last.copy(h.g.position).applyQuaternion(rig.quaternion);
-    if(!h.n&&h.pad){const q=p.clone(),hn=collide(q,.09);if(hn){h.n=hn;h.anchor.copy(q);sound(q,900,.08,.25)}}
+    if(!h.n&&h.pad){const q=p.clone(),hn=collide(q,.09);if(hn){if(hn.y>.7||h.pad.buttons[1]?.pressed){h.n=hn;h.anchor.copy(q);sound(q,900,.08,.25)}else{const out=q.sub(p);rig.position.addScaledVector(out,.8);vel.addScaledVector(out,6).clampLength(0,8)}}}
     h.vis.position.copy(h.n?h.g.worldToLocal(h.anchor.clone()):V());
   }
   const stick=hands.find(h=>h.side=='right')?.pad?.axes[2]||0;
@@ -542,7 +584,7 @@ const clock=new T.Clock(), arr=v=>v.toArray().map(n=>+n.toFixed(2)), last=V();
 let send=0;
 function frame(){
   const dt=Math.min(clock.getDelta(),.033);if(!cfg)return renderer.render(scene,camera);
-  locomote(dt);safe-=dt;if(state=='monster'&&safe>0)rig.position.set(-20,0,-20);
+  if(grab){grabStep(dt);vel.set(0,0,0)}else locomote(dt);safe-=dt;if(state=='monster'&&safe>0)rig.position.set(-20,0,-20);
   const head=camera.getWorldPosition(V()), q=camera.getWorldQuaternion(new T.Quaternion());
   const everyone=[{id:me,pos:head,q,st:state,torch:torch.visible,vote,want}];
   for(const id in peers){const P=peers[id];if(!P.d)continue;const d=P.d,m=P.m,a=Math.min(1,dt*15);
@@ -565,7 +607,7 @@ function frame(){
   if(cfg.map=='Mall')board(left==null?'Vote for a map or be a monster':`Starting in ${Math.ceil(left)} (${players} players)`);
   monster.visible=cfg.map!='Mall';
   if(isHost())hostAI(dt,everyone);else mobs.forEach(g=>{const v=g.userData.to;if(v){g.position.lerp(V(v[0],v[1],v[2]),1-Math.exp(-12*dt));g.rotation.y=v[3]}});
-  const t=performance.now()/1000;mobs.forEach(g=>animate(g.children[0],t));world.userData.anim.forEach(f=>f(t));
+  const t=performance.now()/1000;mobs.forEach(g=>{animate(g.children[0],t);ripple(g,t)});world.userData.anim.forEach(f=>f(t));
   if((send+=dt)>.05){send=0;
     net({t:'p',h:arr(head),q:q.toArray(),hands:mine.map(h=>arr(h.vis.getWorldPosition(V()))),st:state,torch:torch.visible,look:state=='monster'?[...GM[cfg.bosses[me]].slice(0,2),prof.name,cfg.bosses[me]]:[prof.color,prof.hat,prof.name],vote,f:mine.map(h=>h.c3),hq:self.hands.map(h=>h.quaternion.toArray())});
     if(isHost())net({t:'w',left,a:mobs.map(g=>[...arr(g.position),g.rotation.y]),time,notes:notes.flatMap((n,i)=>n.visible?[]:[i])})}
@@ -576,7 +618,7 @@ function frame(){
   if((step+=last.distanceTo(monster.position))>1){step=0;sound(monster.position,250,.25,2)}last.copy(monster.position);
   if(cfg.map!='Mall'&&(nextScare-=dt)<0){nextScare=20+Math.random()*30;const at=head.clone().add(V(Math.random()*8-4,0,Math.random()*8-4));
     sound(at,Math.random()<.5?300:2500,1.2,1.5);flash=.5;if(Math.random()<.2){scare.visible=true;sound(null,4000,.5,.7)}}
-  flash=Math.max(0,flash-dt);lamps.intensity=MAPS[cfg.map][3]*2*(flash&&Math.random()<.5?.1:1);if(flash<.4)scare.visible=false;
+  flash=Math.max(0,flash-dt);lamps.intensity=MAPS[cfg.map][3]*(cfg.map=='Mall'?2:3.2)*(flash&&Math.random()<.5?.1:1);if(flash<.4)scare.visible=false;
   gore.material.opacity=state=='alive'&&cfg.map!='Mall'?T.MathUtils.clamp((7-Math.min(...claws(everyone).map(c=>near(head,c))))/5,0,.95):0;gore.visible=gore.material.opacity>0;
   if(world.userData.snow)world.userData.snow.position.y=-(performance.now()/3000%1)*2;
   bits=bits.filter(b=>{b.v.y-=9.8*dt;b.o.position.addScaledVector(b.v,dt);const low=bottom+.05;if(b.o.position.y<low){b.o.position.y=low;b.v.set(0,0,0)}else b.o.rotation.x+=dt*5;
@@ -607,6 +649,7 @@ if(location.protocol!='file:')(async()=>{
   try{mic=await Promise.race([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}),new Promise(r=>setTimeout(r,8000))])}catch{}
   link(room)})();
 </script></body></html>
+
 
 
 
