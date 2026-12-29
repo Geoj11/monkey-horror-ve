@@ -51,7 +51,7 @@ renderer.setSize(innerWidth,innerHeight);renderer.xr.enabled=true;renderer.xr.se
 document.body.append(renderer.domElement);
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(75,innerWidth/innerHeight,.05,90), rig=new T.Group();
 camera.position.y=1.4;rig.add(camera);scene.add(rig);
-const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.85,bumpMap:grain,bumpScale:2});
+const mat=c=>new T.MeshLambertMaterial({color:c});
 const mesh=(g,c,p,x=0,y=0,z=0)=>{const m=new T.Mesh(g,c.isMaterial?c:mat(c));m.position.set(x,y,z);p.add(m);return m};
 const ball=(r,c,p,x,y,z)=>mesh(new T.SphereGeometry(r,10,8),c,p,x,y,z);
 const cube=(w,h,d,c,p,x,y,z)=>mesh(new RoundedBoxGeometry(w,h,d,2,Math.min(w,h,d)*.4),c,p,x,y,z);
@@ -75,7 +75,7 @@ function tex(k){if(k=='plain')return grain;if(cache[k])return cache[k];const c=d
     if(k=='concrete'){g.fillStyle='rgba(30,25,20,.12)';g.beginPath();g.arc(i*83%256,i*151%256,20+i*5,0,7);g.fill();if(!(i%4))line(p,0,p+40,256)}}
   const t=grain.clone();t.source=new T.Source(c);t.needsUpdate=true;return cache[k]=t}
 const LOOK={'Haunted Forest':['plain','wood'],'Abandoned Hospital':['tile','tile'],'Haunted School':['wood','brick'],'Underground Facility':['concrete','concrete'],'Abandoned Factory':['concrete','brick'],Backrooms:['plain','paper'],Mall:['checker','plank'],'Science Factory':['tile','concrete']};
-const surf=(c,k=wallKind)=>new T.MeshStandardMaterial({color:c,map:tex(k),bumpMap:k=='checker'||k=='plank'?null:tex(k),bumpScale:2,roughness:k=='checker'?.35:.85});
+const surf=(c,k=wallKind)=>new T.MeshLambertMaterial({color:c,map:tex(k)});
 let grid=null;
 function cells(p){if(!grid){grid={};for(const b of boxes)for(let i=Math.floor((b.min.x-1)/8);i<=Math.floor((b.max.x+1)/8);i++)for(let j=Math.floor((b.min.z-1)/8);j<=Math.floor((b.max.z+1)/8);j++)(grid[i+','+j]??=[]).push(b)}return grid[Math.floor(p.x/8)+','+Math.floor(p.z/8)]||[]}
 const solid=(x,y,z,w,h,d)=>{grid=null;boxes.push(new T.Box3(V(x-w/2,y-h/2,z-d/2),V(x+w/2,y+h/2,z+d/2)))};
@@ -156,7 +156,7 @@ function many(geo,m,list){const im=new T.InstancedMesh(geo,m,list.length),o=new 
 function canvasMat(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;draw(c.getContext('2d'),t);return new T.MeshBasicMaterial({map:t,transparent:true,fog:false})}
 let envMap;
 function decorate(){
-  const A=world.userData.anim, box=new RoundedBoxGeometry(1,1,1,2,.08), orb=new T.IcosahedronGeometry(1,1), flat=(c,e=0)=>new T.MeshStandardMaterial({color:c,flatShading:true,roughness:.8,emissive:e});
+  const A=world.userData.anim, box=new RoundedBoxGeometry(1,1,1,2,.08), orb=new T.IcosahedronGeometry(1,1), flat=(c,e=0)=>new T.MeshLambertMaterial({color:c,flatShading:true,emissive:e});
   const glow=c=>new T.MeshBasicMaterial({color:c});
   envMap??=new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture;
   const shiny=c=>new T.MeshStandardMaterial({color:c,metalness:.9,roughness:.18,envMap});
@@ -347,14 +347,15 @@ function buildMall(){
   const draw=mirror.onBeforeRender;mirror.onBeforeRender=(...a)=>{const me=self,v=me.g.visible;me.g.visible=me.head.visible=me.body.visible=true;draw(...a);me.head.visible=me.body.visible=false;me.g.visible=v};
   zone(n,p=>p.x<9);}
 }
-function start(map,bosses){const c={map,mode:'Be the monster',bosses,seed:1+Math.floor(Math.random()*1e6)};net({t:'round',cfg:c});reset(c)}
+const area=()=>cfg?cfg.map+':'+cfg.seed:'';
+function start(map,bosses){const c={map,mode:'Be the monster',bosses,seed:map=='Mall'?1:1+Math.floor(Math.random()*1e6)};net({t:'round',cfg:c,was:area()});reset(c)}
 let lastBoss;
 function lobby(dt,all){const bosses=all.filter(p=>p.vote.boss), voted=bosses.length?bosses:all.filter(p=>p.vote.map);if(!voted.length||(bosses.length&&all.length<2)){left=null;return}
   left??=15;if(voted.length==all.length)left=Math.min(left,4);if((left-=dt)>0)return;const pick=voted[Math.random()*voted.length|0].vote;
   if(!bosses.length)return start(pick.map);
   const others=all.filter(p=>p.id!=lastBoss),pool=others.length?others:all,b=pool[Math.random()*pool.length|0];lastBoss=b.id;
   start(pick.boss,{[b.id]:b.skin||'Night Ape'})}
-function req(map,skin,from=me){if(!isHost())return net({t:'req',map,skin});if(cfg.map=='Mall'||map=='Mall')start(map,skin&&{[from]:skin})}
+function req(map){reset({map,mode:'Be the monster',seed:map=='Mall'?1:1000+Object.keys(MAPS).indexOf(map)})}
 function beMonster(){if(players<2)return say('Be the monster needs 2 players');req('Science Factory',prof.skin||'Night Ape')}
 
 // ---------- monkes and monster ----------
@@ -387,7 +388,7 @@ function part(t){const g=new T.Group(), red=0xc01828, gold=new T.MeshStandardMat
 const paint=(size,draw)=>{const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;return t};
 const furMap=paint(256,g=>{g.fillStyle='#b4b4b4';g.fillRect(0,0,256,256);for(let i=0;i<4500;i++){const v=60+Math.random()*195|0,x=Math.random()*256,y=Math.random()*256;g.strokeStyle=`rgb(${v},${v},${v})`;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.random()*6-3,y+8+Math.random()*12);g.stroke()}});
 const halo=paint(64,g=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.3,'#ffffff77');r.addColorStop(1,'#fff0');g.fillStyle=r;g.fillRect(0,0,64,64)});
-const fur=c=>new T.MeshStandardMaterial({color:c,map:furMap,bumpMap:furMap,bumpScale:4,roughness:.95,flatShading:true});
+const fur=c=>new T.MeshLambertMaterial({color:c,map:furMap,flatShading:true});
 const lump=(p,m,x,y,z,sx,sy,sz)=>{const o=mesh(new T.IcosahedronGeometry(1,1),m,p,x,y,z);o.scale.set(sx,sy,sz);return o};
 function tufts(p,m,list){const im=new T.InstancedMesh(new T.ConeGeometry(.03,1,4),m,list.length),o=new T.Object3D(),up=V(0,1,0);
   list.forEach(([x,y,z,dx,dy,dz,len],i)=>{const d=V(dx,dy,dz).normalize();o.position.set(x,y,z).addScaledVector(d,len*.3);o.quaternion.setFromUnitVectors(up,d);o.scale.set(1,len,1);o.updateMatrix();im.setMatrixAt(i,o.matrix)});p.add(im)}
@@ -447,31 +448,31 @@ function pose(m){
     stretch(a[0],sh,elbow);stretch(a[1],elbow,h)});
 }
 const monster=new T.Group();scene.add(monster);let scare=new T.Group(), suit=new T.Group(), pace=3;
-const BEASTS={
- 'Haunted Forest':{pace:3.3,fur:0x3f4a26,face:0x4a2e22,ridge:0x8a9a30,eye:0xffa000,y:1.5,w:.3,hy:2.25,hs:1.7,arm:1.5,th:.09,muz:.2},
- 'Abandoned Hospital':{pace:2.8,fur:0xb9aca0,face:0xc89c96,ridge:0x7a2030,eye:0xff1020,y:1.45,w:.33,hy:2.1,hs:1.8,arm:1.35,th:.08,muz:.16,mane:.07,scar:1},
- 'Haunted School':{pace:2.7,fur:0x55565e,face:0x34262c,ridge:0x6030a0,eye:0xd8d8ff,y:1.8,w:.34,hy:2.7,hs:1.6,arm:1.8,th:.09,muz:.14,mane:.3},
- 'Underground Facility':{pace:3.4,fur:0x23402e,face:0x1c2a22,ridge:0x20d890,eye:0x50ff30,y:.85,w:.5,hy:1.15,hz:.55,hs:1.8,arm:1,th:.11,muz:.27,mane:.09},
- 'Abandoned Factory':{pace:2.6,fur:0x7a3c16,face:0x3a3634,ridge:0xc86820,eye:0xff2000,y:1.55,w:.62,hy:2.25,hz:.3,hs:1.9,arm:1.55,th:.2,muz:.18,jaw:0x9096a0,cyclops:1,scar:1},
- Backrooms:{pace:3.1,fur:0x1c1808,face:0xb89c28,ridge:0x141004,eye:0xffffff,y:1.6,w:.2,hy:2.45,hs:1.75,arm:2,th:.05,muz:.24,mane:.2}};
-function model(map){const k=BEASTS[map]?map:'Backrooms', b=BEASTS[k], m=new T.Group(), f=fur(b.fur), {y,w,th}=b;pace=b.pace;
-  const rod=(p,a,c,r,mm=f)=>{const o=mesh(new T.CylinderGeometry(r*.7,r,1,6),mm,p,0,0,0);stretch(o,a,c);lump(p,mm,c.x,c.y,c.z,r*.8,r*.8,r*.8)};
-  const spike=(x,py,z,r,h,c,rz=0,rx=0,p=m)=>mesh(new T.ConeGeometry(r,h,5),c,p,x,py,z).rotation.set(rx,0,rz);
-  lump(m,f,0,y,0,w,w*1.15,w*.85).rotation.x=.3;lump(m,f,0,y-w*1.2,-.1,w*.65,w*.7,w*.6);lump(m,mat(b.face),0,y-.05,w*.6,w*.6,w*.75,w*.35);
-  const head=new T.Group();head.position.set(0,b.hy,b.hz||.18);head.rotation.y=Math.PI;head.scale.setScalar(b.hs);m.add(head);baboon(head,{...b,f});
-  tufts(m,f,Array.from({length:44},(_,i)=>{const a=(i%11)/10*2.8-1.4,r=(i/11|0);return[Math.sin(a)*w,y+w*(.9-r*.45),-w*.7*Math.cos(a)-.04,Math.sin(a),.5,-1,(b.mane||.15)*1.6]}));
-  for(const e of[-1,1]){
-    const arm=new T.Group();arm.position.set(e*(w+.04),y+w*.6,0);arm.userData.swing=0;m.add(arm);
-    const elbow=V(e*.22,-b.arm*.45,-.08), hand=V(e*.3,-b.arm*.85,.3);lump(arm,f,0,0,0,th*1.7,th*1.7,th*1.7);rod(arm,V(),elbow,th*1.2);rod(arm,elbow,hand,th);
-    for(let i=-1;i<2;i++)spike(hand.x+i*th*.8,hand.y-.12,hand.z+.05,.028,.28,0xd8ccaa,0,2.7,arm);
-    const hip=V(e*w*.55,y-w*1.2,-.1), knee=V(e*(w*.55+.2),Math.max(.2,hip.y*.55),.25), foot=V(e*(w*.55+.14),.07,0);rod(m,hip,knee,th*1.3);rod(m,knee,foot,th)}
-  if(k=='Haunted Forest')for(const e of[-1,1]){spike(e*.32,b.hy+.55,.05,.06,.85,0x9a8460,-e*.6);spike(e*.57,b.hy+.55,.05,.04,.5,0x9a8460,-e*1.4)}
-  if(k=='Abandoned Hospital')for(let i=0;i<4;i++){const t=mesh(new T.TorusGeometry(w*(1-i*.07),.03,4,12),0xe4e0cc,m,0,y+.2-i*.17,0);t.rotation.set(1.57+Math.sin(i*3)*.25,0,0)}
-  if(k=='Haunted School')tufts(m,fur(0xc4c8d0),Array.from({length:50},(_,i)=>[(i%10-4.5)*.08,y+.55-(i/10|0)*.2,-.25,(i%10-4.5)*.1,-1,-.5,.4]));
-  if(k=='Underground Facility'){const g=new T.MeshBasicMaterial({color:0x50ff30});for(let i=0;i<6;i++)spike(0,y+.55-i*.07,.2-i*.17,.07,.42-i*.03,g,0,-.4);for(const e of[-1,1])ball(.035,g,m,e*.22,b.hy+.2,b.hz+.22)}
-  if(k=='Abandoned Factory')for(const e of[-1,1]){lump(m,mat(0x70757c),e*.66,y+.5,0,.3,.2,.3);for(let i=-1;i<2;i++)spike(e*.68+i*.13,y+.74,0,.05,.22,0xb8bcc4)}
-  if(k=='Backrooms')for(let i=-6;i<7;i++)spike(i*.038,b.hy-.3+i*i*.005,b.hz+.4,.015,.12,0xfff4c0,0,Math.PI);
-  m.userData={kind:k,pace,hy:b.hy};return m}
+function model(map){const m=new T.Group(), PACE={'Haunted Forest':3.3,'Abandoned Hospital':2.8,'Haunted School':3,'Underground Facility':3.4,'Abandoned Factory':2.6,Backrooms:3.1};
+  const k=PACE[map]?map:'Backrooms';pace=PACE[k];let hy=2.2;
+  const glow=c=>new T.MeshBasicMaterial({color:c,fog:false}), cyl=(a,b,h,c,x,y,z,p=m)=>mesh(new T.CylinderGeometry(a,b,h,8),c,p,x,y,z), orb=(r,c,x,y,z,p=m,sx=1,sy=1,sz=1)=>{const o=ball(r,c,p,x,y,z);o.scale.set(sx,sy,sz);return o};
+  const limb=(p,a,b,r,c)=>stretch(cyl(r*.7,r,1,c,0,0,0,p),a,b), arm=(x,y,z=0)=>{const g=new T.Group();g.position.set(x,y,z);g.userData.swing=0;m.add(g);return g};
+  if(k=='Haunted Forest'){const bark=0x4a3420,bone=0xe8dfc4;hy=2.5;cyl(.2,.32,1.6,bark,0,1.4,0);orb(.24,bone,0,2.5,.05,m,1,1.1,.9);cyl(.06,.15,.5,bone,0,2.35,.35).rotation.x=1.9;
+    for(const e of[-1,1]){orb(.06,glow(0x60ff40),e*.11,2.55,.24);limb(m,V(e*.15,2.65,0),V(e*.55,3.2,0),.06,bark);limb(m,V(e*.4,2.98,0),V(e*.85,3,0),.04,bark);limb(m,V(e*.18,.7,0),V(e*.55,0,.2),.13,bark);
+      const a=arm(e*.25,2);limb(a,V(),V(e*.6,-.6,.1),.1,bark);limb(a,V(e*.6,-.6,.1),V(e*.7,-1.4,.5),.08,bark);for(let f=-1;f<2;f++)limb(a,V(e*.7,-1.4,.5),V(e*.7+f*.18,-1.8,.65),.035,bone)}}
+  else if(k=='Abandoned Hospital'){hy=2.1;cyl(.14,.6,1.5,0xdfe8e2,0,1.1,0);orb(.27,0xb8c4b0,0,2.1,0);orb(.2,0x2a9088,0,1.98,.14,m,1.1,.6,.8);orb(.12,0x7a1010,.1,1.3,.34,m,1,1.6,.3);
+    for(const e of[-1,1]){mesh(new T.TorusGeometry(.085,.025,6,14),0x333a40,m,e*.11,2.16,.25);orb(.06,glow(0xff2020),e*.11,2.16,.24);
+      const a=arm(e*.24,1.7);limb(a,V(),V(e*.45,-.35,.3),.07,0xdfe8e2);limb(a,V(e*.45,-.35,.3),V(e*.3,-.45,.85),.05,0xb8c4b0);limb(a,V(e*.3,-.45,.85),V(e*.3,-.45,1.35),.016,glow(0xc8ffff))}}
+  else if(k=='Haunted School'){const c=0x17121c;hy=1.3;orb(.6,c,0,1.1,-.6,m,1,.8,1.2);orb(.36,c,0,1.2,.25);orb(.2,0x8a1028,0,1.5,-.75,m,1,.5,1.5);
+    for(const e of[-1,1]){for(const [x,y] of[[.08,1.38],[.2,1.3],[.13,1.23]])orb(.045,glow(0xff3060),e*x,y,.55);cyl(.001,.06,.32,0xe8dfc4,e*.11,.95,.56).rotation.x=2.8;
+      for(let n=0;n<4;n++){const a=arm(e*.25,1.2,.3-n*.3),mid=V(e*.7,.55,.4-n*.3);limb(a,V(),mid,.075,c);limb(a,mid,V(e*1.2,-1.2,.7-n*.5),.055,c)}}}
+  else if(k=='Underground Facility'){const c=0x9a6a78;hy=2.1;for(let n=0;n<8;n++)orb(.42-n*.015,n%2?c:0x7a4a5a,Math.sin(n*.9)*.18,.3+n*.25,-.6+n*.09);
+    orb(.42,c,0,2.1,.15);orb(.3,0x2a0408,0,2.1,.4,m,1,1,.5);for(let n=0;n<14;n++){const a=n/14*6.283,t=cyl(.001,.05,.22,0xf0e8d0,Math.cos(a)*.27,2.1+Math.sin(a)*.27,.58);t.rotation.z=a+1.57}
+    for(let n=0;n<6;n++)orb(.07,glow(0x40ffc0),(n%2?.32:-.32),.6+n*.25,-.3+n*.08);
+    for(const e of[-1,1]){const a=arm(e*.35,1.8,.2);limb(a,V(),V(e*.6,0,.3),.07,c);limb(a,V(e*.6,0,.3),V(e*.5,-.7,.8),.04,c)}}
+  else if(k=='Abandoned Factory'){const rust=0x8a4a1c,steel=0x80868e;hy=2.35;cube(.95,.85,.6,rust,m,0,1.55,0);cube(.55,.3,.45,steel,m,0,.95,0);cyl(.28,.3,.42,steel,0,2.35,0);orb(.14,glow(0xff1800),0,2.38,.27);
+    mesh(new T.TorusGeometry(.22,.06,6,10),0xc89030,m,0,1.55,.33);for(const e of[-1,1]){cyl(.06,.06,.6,rust,e*.3,2.25,-.3);limb(m,V(e*.22,.9,0),V(e*.35,0,0),.16,steel);
+      const a=arm(e*.65,1.85);orb(.2,steel,0,0,0,a);limb(a,V(),V(e*.25,-.65,0),.11,rust);limb(a,V(e*.25,-.65,0),V(e*.2,-1.15,.5),.15,steel);for(let f=-1;f<2;f++)cyl(.001,.06,.4,0xd0d4d8,e*.2+f*.13,-1.35,.65,a).rotation.x=2.4}}
+  else{const dark=0x121212,face=new T.MeshBasicMaterial({map:grain,fog:false});hy=2.45;cube(.85,.65,.55,0x6a4a2a,m,0,2.45,0);cube(.62,.45,.05,face,m,-.07,2.45,.29);cyl(.04,.12,1.4,dark,0,1.45,0);
+    for(const e of[-1,1]){cube(.12,.07,.04,glow(0x000000),m,-.07+e*.14,2.53,.33).rotation.z=e*.4;limb(m,V(e*.1,2.75,0),V(e*.4,3.2,0),.018,0x999999);limb(m,V(e*.05,.8,0),V(e*.35,0,0),.06,dark);
+      const a=arm(e*.1,1.95);let p=V();for(const q of[V(e*.55,-.3,0),V(e*.45,-1,.2),V(e*.8,-1.6,.5)]){limb(a,p,q,.045,dark);p=q}orb(.13,0xe8e0d0,p.x,p.y,p.z,a)}
+    cube(.34,.05,.04,glow(0x000000),m,-.07,2.33,.33)}
+  m.userData={kind:k,pace,hy};return m}
 function setMonster(map){monster.clear();camera.remove(scare);monster.add(model(map));pace=monster.children[0].userData.pace;
   scare=model(map);scare.position.set(0,-scare.userData.hy*.5,-.75);scare.scale.setScalar(.5);scare.visible=false;camera.add(scare)}
 const MOVE={'Haunted Forest':[2,.5],'Abandoned Hospital':[9,.15],'Haunted School':[1.5,.35],'Underground Facility':[14,.4],'Abandoned Factory':[4,.6],Backrooms:[7,.8]};
@@ -503,7 +504,8 @@ function startAudio(){
 
 // ---------- network and voice ----------
 let ws, me, hostId, peers={};
-const net=m=>ws.readyState==1&&ws.send(JSON.stringify(m)), isHost=()=>me==hostId;
+const net=m=>ws.readyState==1&&ws.send(JSON.stringify(m)), isHost=()=>me==chief;
+let chief, wallHold=false;
 function connect(id,offer){
   const P=peers[id]??={}; if(P.pc)return P.pc;
   const pc=P.pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
@@ -516,23 +518,23 @@ function connect(id,offer){
   return pc;
 }
 async function onMsg(m){
-  if(m.t=='welcome'){me=m.id;hostId=m.host;cfg=m.cfg;dress();reset(cfg);m.peers.forEach(id=>connect(id,true))}
+  if(m.t=='welcome'){me=m.id;hostId=m.host;chief=me;cfg={map:'Mall',seed:1};dress();reset(cfg);m.peers.forEach(id=>connect(id,true))}
   else if(m.t=='rtc'){const pc=connect(m.from);
     if(m.ice)await pc.addIceCandidate(m.ice).catch(()=>{});
     else{await pc.setRemoteDescription(m.sdp);if(m.sdp.type=='offer'){await pc.setLocalDescription(await pc.createAnswer());net({t:'rtc',to:m.from,sdp:pc.localDescription})}}}
-  else if(m.t=='p'){const P=peers[m.from]??={};if(!P.m||P.look!=m.look.join()){if(P.m)scene.remove(P.m.g);P.m=monke(...m.look);P.look=m.look.join()}if(P.d?.st=='alive'&&m.st=='caught')gib(P.m);for(const i of[0,1]){const gone=m.lost?.includes(i);if(gone&&!P.d?.lost?.includes(i))gib(P.m,i);P.m.hands[i].visible=!gone;P.m.arms[i].forEach(a=>a.visible=!gone)}if(state=='monster'&&P.d?.st=='alive'&&(m.st=='caught'||m.st=='infected'))quest('hunt');P.d=m}
+  else if(m.t=='p'){const P=peers[m.from]??={};if(!P.m||P.look!=m.look.join()){if(P.m)scene.remove(P.m.g);P.m=monke(...m.look);P.look=m.look.join()}if(m.at==area()&&P.d?.st=='alive'&&m.st=='caught')gib(P.m);for(const i of[0,1]){const gone=m.lost?.includes(i);if(gone&&m.at==area()&&!P.d?.lost?.includes(i))gib(P.m,i);P.m.hands[i].visible=!gone;P.m.arms[i].forEach(a=>a.visible=!gone)}if(state=='monster'&&P.d?.st=='alive'&&(m.st=='caught'||m.st=='infected'))quest('hunt');P.d=m}
   else if(m.t=='leave'){const P=peers[m.id];if(P){P.pc?.close();P.voice?.disconnect();if(P.m)scene.remove(P.m.g);delete peers[m.id]}hostId=m.host}
-  else if(m.t=='w'&&m.from==hostId){m.a.forEach((v,i)=>{if(mobs[i])mobs[i].userData.to=v});left=m.left;monster.rotation.y=m.ry;time=m.time;m.notes.forEach(take)}
-  else if(m.t=='round'&&m.from==hostId)reset(m.cfg);
-  else if(m.t=='caught'&&m.from==hostId)caught();
+  else if(m.t=='w'&&m.at==area()&&m.from==chief){m.a.forEach((v,i)=>{if(mobs[i])mobs[i].userData.to=v});left=m.left;monster.rotation.y=m.ry;time=m.time;m.notes.forEach(take)}
+  else if(m.t=='round'&&m.was==area())reset(m.cfg);
+  else if(m.t=='caught'&&m.from==chief)caught();
   else if(m.t=='note')take(m.i);
   else if(m.t=='rip'&&cfg.bosses?.[m.from]&&state=='alive'&&safe<=0){if(m.part<0)caught();else if(!lost.includes(m.part)){lost.push(m.part);flash=1;sound(null,1500,.5,1);say('Your arm was ripped off!')}}
-  else if(m.t=='req'&&isHost())req(m.map,m.skin,m.from);
+
 }
 
 // ---------- round logic ----------
 let time=0, state='alive', goal=V(), over=0, flash=0, nextScare=25, step=0, safe=0;
-function reset(c){const arena=c.map=='Mall'&&cfg.bosses;if(c.map=='Mall'&&cfg.map!='Mall'&&state=='alive'&&time>30)quest('survive');cfg=c;build();shade();torch.intensity=c.map=='Mall'?3:18;time=0;over=0;state=c.bosses?.[me]?'monster':'alive';safe=5;lost=[];dress();if(c.map!='Mall')spawnPoint();rig.position.set(state=='monster'?-20:0,0,state=='monster'?-20:0);vel.set(0,0,0);monster.position.set(-18,0,-18);monTarget.copy(monster.position);history.length=0;vote={};left=null;goal.copy(monster.position);
+function reset(c){const arena=c.map=='Mall'&&cfg.bosses;if(c.map=='Mall'&&cfg.map!='Mall'&&state=='alive'&&time>30)quest('survive');cfg=c;build();shade();torch.intensity=c.map=='Mall'?3:18;time=0;over=0;state=c.bosses?.[me]?'monster':'alive';safe=5;lost=[];dress();mobs.forEach(g=>g.userData.to=g.userData.goal=null);if(c.map!='Mall')spawnPoint();rig.position.set(state=='monster'?-20:0,0,state=='monster'?-20:0);vel.set(0,0,0);monster.position.set(-18,0,-18);monTarget.copy(monster.position);history.length=0;vote={};left=null;goal.copy(monster.position);
   if(arena)setTimeout(()=>rig.position.set(14,0,0),0);say(c.map=='Mall'?'Welcome to the mall. Pick a map or be a monster.':state=='monster'?'You are the monster. Hunt them!':`${c.mode} in the ${c.map}`)}
 function take(i){const n=notes[i];if(!n||!n.visible)return;n.visible=false;sound(n.position,3000,.4,.6);
   const left=notes.filter(x=>x.visible).length;if(secret){say(left?`${left} ${ITEMS[cfg.map][0]} left`:'A door grinds open in the corner');
@@ -597,14 +599,14 @@ function locomote(dt){
     if(local.clone().sub(h.last).dot(h.n)>.0006||h.g.getWorldPosition(V()).distanceTo(h.anchor)>.45)h.n=null;
     else{move.add(h.anchor).sub(h.g.getWorldPosition(V()));count++}}
   if(count){move.divideScalar(count);rig.position.add(move);vel.copy(move).divideScalar(dt);history.push(vel.clone());if(history.length>6)history.shift()}
-  else{if(history.length){vel.set(0,0,0);for(const v of history)vel.add(v);vel.divideScalar(history.length).multiplyScalar(1.25).clampLength(0,8);history.length=0}
+  else{if(history.length){vel.set(0,0,0);for(const v of history)vel.add(v);vel.divideScalar(history.length).multiplyScalar(wallHold?.45:1.1).clampLength(0,8);history.length=0}
     rig.position.addScaledVector(vel,dt)}
   const head=camera.getWorldPosition(V()), body=head.clone();body.y-=.45;const was=body.clone(), n=collide(body,.25);
   if(n){rig.position.add(body.sub(was));const into=vel.dot(n);if(into<0)vel.addScaledVector(n,-into);if(n.y>.7&&!count)vel.multiplyScalar(.85)}
   rig.updateMatrixWorld(true);
   for(const h of hands){
     const p=h.g.getWorldPosition(V());h.last.copy(h.g.position).applyQuaternion(rig.quaternion);
-    if(!h.n&&h.pad&&!lost.includes(h.side=='right'?1:0)){const q=p.clone(),hn=collide(q,.09);if(hn){h.n=hn;h.anchor.copy(q);sound(q,900,.08,.25)}}
+    if(!h.n&&h.pad&&!lost.includes(h.side=='right'?1:0)){const q=p.clone(),hn=collide(q,.09);if(hn){h.n=hn;h.anchor.copy(p);wallHold=hn.y<.7;sound(q,900,.08,.25)}}
     h.vis.position.copy(h.n?h.g.worldToLocal(h.anchor.clone()):V());
   }
   const stick=hands.find(h=>h.side=='right')?.pad?.axes[2]||0;
@@ -638,10 +640,12 @@ const clock=new T.Clock(), arr=v=>v.toArray().map(n=>+n.toFixed(2)), last=V();
 let send=0;
 function frame(){
   const dt=Math.min(clock.getDelta(),.033);if(!cfg)return renderer.render(scene,camera);
-  if(grab){grabStep(dt);vel.set(0,0,0)}else if(state=='caught'&&cfg.bosses){vel.set(0,0,0);if((watch-=dt)<0){watch=6;const P=Object.entries(peers).find(([id,P])=>P.d&&(P.d.st=='alive'||cfg.bosses[id]));if(P)rig.position.copy(P[1].m.head.position).add(V(0,3,3))}}else locomote(dt);safe-=dt;if(state=='monster'&&safe>0)rig.position.set(-20,0,-20);
+  if(grab){grabStep(dt);vel.set(0,0,0)}else if(state=='caught'&&cfg.bosses){vel.set(0,0,0);if((watch-=dt)<0){watch=6;const P=Object.entries(peers).find(([id,P])=>P.same&&(P.d.st=='alive'||cfg.bosses[id]));if(P)rig.position.copy(P[1].m.head.position).add(V(0,3,3))}}else locomote(dt);safe-=dt;if(state=='monster'&&safe>0)rig.position.set(-20,0,-20);
   const head=camera.getWorldPosition(V()), q=camera.getWorldQuaternion(new T.Quaternion());
   const everyone=[{id:me,pos:head,q,st:state,torch:torch.visible,vote,skin:prof.skin}];
+  chief=[me,...Object.keys(peers).filter(id=>peers[id].d?.at==area())].sort((a,b)=>a-b)[0];
   for(const id in peers){const P=peers[id];if(!P.d)continue;const d=P.d,m=P.m,a=Math.min(1,dt*15);
+    P.same=d.at==area();if(!P.same){m.g.visible=false;if(P.voice)place(P.voice,V(0,-999,0));continue}
     m.head.position.lerp(V(...d.h),a);m.head.quaternion.slerp(new T.Quaternion(...d.q),a);
     d.hands.forEach((p,i)=>m.hands[i].position.lerp(V(...p),a));pose(m);d.hq?.forEach((v,i)=>m.hands[i].quaternion.slerp(new T.Quaternion(...v),a));d.f?.forEach((c,i)=>curl(m.hands[i],c,dt));
     m.mat.color.set(d.st=='infected'?'#b01010':m.color);m.g.visible=d.st!='caught';
@@ -664,7 +668,7 @@ function frame(){
   const t=performance.now()/1000;mobs.forEach(g=>{animate(g.children[0],t);ripple(g,t)});world.userData.anim.forEach(f=>f(t));
   self.hands.forEach((h,i)=>{h.visible=!lost.includes(i);self.arms[i].forEach(a=>a.visible=h.visible)});
   for(const h of mine){const down=h.pad?.buttons[0]?.pressed||h.pad?.buttons[1]?.pressed, at=h.vis.getWorldPosition(V()), local=h.g.position.clone();
-    if(state=='monster'&&safe<=0&&down&&!h.pulled)for(const id in peers){const P=peers[id];if(P.d?.st!='alive')continue;const top=P.m.head.position.distanceTo(at)<.4,arm=P.m.hands.findIndex(o=>o.visible&&o.position.distanceTo(at)<.3);
+    if(state=='monster'&&safe<=0&&down&&!h.pulled)for(const id in peers){const P=peers[id];if(!P.same||P.d?.st!='alive')continue;const top=P.m.head.position.distanceTo(at)<.4,arm=P.m.hands.findIndex(o=>o.visible&&o.position.distanceTo(at)<.3);
       if(top||arm>=0){h.held={id,part:top?-1:arm,from:local};sound(at,600,.2,1);say('Grabbed! Pull!');h.pad.hapticActuators?.[0]?.pulse(.6,80);break}}
     const P=h.held&&peers[h.held.id];
     if(!down||!P)h.held=null;else{const {part}=h.held,o=part<0?P.m.head:P.m.hands[part];o.position.lerp(at,.7);pose(P.m);
@@ -672,8 +676,8 @@ function frame(){
         net({t:'rip',to:h.held.id,part});sound(at,1500,.5,2);h.pad.hapticActuators?.[0]?.pulse(1,200);h.held=null}}
     if(h.trophy){if(down)h.trophy.position.copy(at);else{bits.push({o:h.trophy,life:4,v:V()});h.trophy=null}}h.pulled=down}
   if((send+=dt)>.05){send=0;
-    net({t:'p',h:arr(head),q:q.toArray(),hands:mine.map(h=>arr(h.vis.getWorldPosition(V()))),st:state,torch:torch.visible,look:state=='monster'?[...GM[cfg.bosses[me]].slice(0,2),prof.name,cfg.bosses[me]]:[prof.color,prof.hat,prof.name,'',[prof.hand,prof.body]],vote,skin:prof.skin,lost,f:mine.map(h=>h.c3),hq:self.hands.map(h=>h.quaternion.toArray())});
-    if(isHost())net({t:'w',left,a:mobs.map(g=>[...arr(g.position),g.rotation.y]),time,notes:notes.flatMap((n,i)=>n.visible?[]:[i])})}
+    net({t:'p',at:area(),h:arr(head),q:q.toArray(),hands:mine.map(h=>arr(h.vis.getWorldPosition(V()))),st:state,torch:torch.visible,look:state=='monster'?[...GM[cfg.bosses[me]].slice(0,2),prof.name,cfg.bosses[me]]:[prof.color,prof.hat,prof.name,'',[prof.hand,prof.body]],vote,skin:prof.skin,lost,f:mine.map(h=>h.c3),hq:self.hands.map(h=>h.quaternion.toArray())});
+    if(isHost())net({t:'w',at:area(),left,a:mobs.map(g=>[...arr(g.position),g.rotation.y]),time,notes:notes.flatMap((n,i)=>n.visible?[]:[i])})}
   if(state=='alive')notes.forEach((n,i)=>{if(n.visible&&[head,...hands.map(h=>h.vis.getWorldPosition(V()))].some(p=>p.distanceTo(n.position)<.4)){take(i);quest('notes');net({t:'note',i})}});
   // spatial audio, footsteps, random events
   const L=ac.listener,f=V(0,0,-1).applyQuaternion(q),u=V(0,1,0).applyQuaternion(q);
@@ -713,6 +717,7 @@ if(location.protocol!='file:')(async()=>{
   try{mic=await Promise.race([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}),new Promise(r=>setTimeout(r,8000))])}catch{}
   link(room)})();
 </script></body></html>
+
 
 
 
