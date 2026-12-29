@@ -33,7 +33,7 @@ let prof={name:'Monke',color:'#8a5a32',hat:'None',smooth:false};
 try{Object.assign(prof,JSON.parse(localStorage.getItem('monke')))}catch{}
 prof.owned??=['None',prof.hat];prof.coins??=0;const today=new Date().toDateString();if(prof.day!=today){prof.day=today;prof.coins+=100;try{localStorage.setItem('monke',JSON.stringify(prof))}catch{}}
 prof.q??={};prof.found??=[];if(prof.qday!=today){prof.qday=today;prof.q={};prof.found=[]}
-const QUESTS={gifts:['Find 3 presents in the mall',3,40],notes:['Collect 3 map items',3,50],survive:['Survive a round',1,70],hunt:['As the monster, catch 2',2,90],city:['Visit the city',1,30],climb:['Climb up high',1,40],den:['Visit the monster area',1,30],shop:['Buy or wear a cosmetic',1,30]};
+const QUESTS={gifts:['Find 3 presents in the mall',3,40],survive:['Survive a round',1,70],hunt:['As the monster, catch 2',2,90],city:['Visit the city',1,30],climb:['Climb up high',1,40],den:['Visit the monster area',1,30],shop:['Buy or wear a cosmetic',1,30]};
 const DAILY=[0,1,2].map(i=>{const k=Object.keys(QUESTS);return k[((new Date(today)/864e5|0)*3+i)%k.length]});
 const GM={'Night Ape':['#26222c','None',0xaa44ff,0],Bloodfur:['#6a1414','Horns',0xff2000,300],Frostbite:['#a8c8e0','Antlers',0x00ddff,400],Venom:['#2e5a1e','Headphones',0x88ff00,500],'Bone King':['#3a342c','Crown',0xff8800,600],Inferno:['#3a1008','Flames',0xffee00,800]};
 const keep=()=>{try{localStorage.setItem('monke',JSON.stringify(prof))}catch{}};
@@ -103,7 +103,7 @@ function build(){
   const spots=[];for(let i=0;i<n*4;i++){const p=spot();spots.push(p);solid(p.x,ps[1]/2,p.z,...ps)}
   for(const [shape,c,x,y,z,w,h,d] of PROPS[cfg.map]){const im=new T.InstancedMesh(shape(),surf(c),spots.length),o=new T.Object3D();
     spots.forEach((p,i)=>{o.position.set(p.x+x,y,p.z+z);o.scale.set(w,h,d);o.updateMatrix();im.setMatrixAt(i,o.matrix)});world.add(im)}
-  for(let i=0;i<(cfg.bosses?0:5);i++){let p;do p=spot();while(p.length()>40);const g=collectible(ITEMS[cfg.map][1]);g.position.set(p.x,.8,p.z);world.add(g);notes.push(g);world.userData.anim.push(t=>{g.rotation.y=t*1.5;g.position.y=.8+Math.sin(t*2+i)*.1})}
+  for(let i=0;i<0;i++){let p;do p=spot();while(p.length()>40);const g=collectible(ITEMS[cfg.map][1]);g.position.set(p.x,.8,p.z);world.add(g);notes.push(g);world.userData.anim.push(t=>{g.rotation.y=t*1.5;g.position.y=.8+Math.sin(t*2+i)*.1})}
   wallAt(26,1.5,28,.3,3,8,wall);wallAt(31,1.5,24,2,3,.3,wall);wallAt(27,1.5,24,2,3,.3,wall);
   const door=wallAt(29,1.5,24,2,3,.3,0x441515);secret={box:boxes.at(-1),mesh:door};
   ball(.3,new T.MeshBasicMaterial({color:0xffcc22}),world,29,1,29);
@@ -256,6 +256,7 @@ function cave(x,text){const c=0xe4bc9c,face=x<0?Math.PI/2:-Math.PI/2;
   world.add(im);sign(text,3,.45,x-Math.sign(x)*1.8,3.3,0,face)}
 function buildMall(){
   const A=world.userData.anim;
+  decorate();
   const option=(key,val,[x,y,z,w,h,d],c,[lx,ly,lz,ry,lw])=>{const p=pad(x,y,z,w,h,d,c,()=>req(val));
     const set=sign(val,lw,.35,lx,ly,lz,ry);p.count=()=>set(`${val} (${p.votes||0})`);p.key=key;p.val=val};
   for(const [x,y,w,h] of[[-3.3,3,11.4,6],[8,3,2,6],[4.7,4.5,4.6,3]])wallAt(x,y,-9.45,w,h,.3,0xf6e2c4);for(const [x,y,w,h] of[[-2.7,3,12.6,6],[8.2,3,1.6,6],[5.5,4.7,3.8,2.6]])wallAt(x,y,9.45,w,h,.3,0xf6e2c4);
@@ -272,10 +273,10 @@ function buildMall(){
   wallAt(0,3,-24,18,6,.3,0x39344a);
   Object.keys(PROPS).forEach((k,i)=>{const x=-7.5+i*3;option('map',k,[x,1.1,-23.7,2.2,2.2,.2],MAPS[k][2],[x,2.6,-23.6,0,2.8])});
   board=sign('Touch a map to play',7,.7,0,4,-23.7);
-  zone(n,p=>p.z<-4);}
+  zone(n,p=>p.z<9.5);}
   {const n=world.children.length;
   factoryHall();
-  zone(n,p=>p.z>4||world.userData.open);}
+  zone(n,p=>p.z>-9.5);}
   // computer: name, fur colour, turning
   wallAt(-6.5,.75,-9.2,2.8,1.5,.15,0x2a2d33);wallAt(-6.5,.1,-8.95,2.8,.2,.6,0x6e5236);
   const screen=sign('',2.4,.35,-6.5,1.75,-9.1);const show=()=>screen(typing?`Code: ${code||'_'}`:`${prof.name||'_'} | room ${room} | ${prof.coins} coins`);
@@ -301,13 +302,13 @@ function buildMall(){
   wallAt(16,.3,0,.3,.6,.3,0x333844);pad(16,.7,0,.5,.2,.9,0xaa1111,()=>{choosing=!choosing;if(!choosing)delete vote.boss;panels.forEach(m=>m.visible=choosing);say(choosing?'Pick Backrooms, School or Forest':'Cancelled')},()=>choosing);
   sign('Be the monster',2,.4,16,1.15,0,-Math.PI/2);
   [['Backrooms','Backrooms'],['School','Haunted School'],['Forest','Haunted Forest']].forEach(([name,map],i)=>{const z=-1.6+i*1.6;
-    const p=pad(17.4,.9,z,.15,.6,1.2,0x553388,()=>{if(!choosing)return;vote.boss=map;vote.skin=prof.skin||'Night Ape';say('You voted to be the monster in '+name)},()=>vote.boss==map);
+    const p=pad(17.4,.9,z,.15,.6,1.2,0x553388,()=>{if(!choosing)return;vote.boss=map;vote.skin=prof.skin||'Night Ape';say(players<2?'Waiting for another player to join':'You voted to be the monster in '+name)},()=>vote.boss==map);
     sign(name,1.2,.3,17.3,1.45,z,-Math.PI/2);panels.push(p.mesh,world.children.at(-1))});
   panels.forEach(m=>m.visible=false);
   for(let i=0;i<14;i++){const x=11+i*1.2,z=i%2?-9:5,c=new T.Group();c.position.set(x,6,z);world.add(c);
     for(let k=0;k<8+i%5;k++)mesh(new T.TorusGeometry(.09,.025,6,10),0x55555c,c,0,-k*.15,0).rotation.y=k%2*1.57;ball(.17,0xd8d0b8,c,0,-(8+i%5)*.15,0);A.push(t=>c.rotation.z=Math.sin(t+i)*.12)}
   for(const x of[12,19,26])for(const z of[-14.7,14.7]){const l=ball(.2,new T.MeshBasicMaterial({color:0xff1808}),world,x,3.2,z);A.push(t=>l.scale.setScalar(.7+Math.random()*.6))}
-  zone(n,p=>p.x>3);}
+  zone(n,p=>p.x>-9);}
   const gate=new T.Group(),steel=new T.MeshStandardMaterial({color:0x8a9098,metalness:.8,roughness:.35,envMap});world.add(gate);
   for(let k=0;k<18;k++)cube(.09,3.4,.1,steel,gate,3.7+k*.212,1.7,9.45);
   for(const y of[.15,1.7,3.3]){cube(3.8,.22,.12,0xe0b020,gate,5.5,y,9.45);for(let k=0;k<16;k++)cube(.09,.23,.13,0x141414,gate,3.75+k*.23,y,9.45).rotation.z=.6}
@@ -322,8 +323,7 @@ function buildMall(){
   wallAt(-32,.2,0,.4,.4,64,0x333844);wallAt(-32,5.4,0,.4,1.2,64,0x333844);for(let z=-18;z<=18;z+=3)wallAt(-32,2.6,z,.2,4.4,.12,0x22252c);solid(-32,2.6,0,.1,4.4,64);
   cube(40,.4,80,new T.MeshBasicMaterial({color:0x0c1018,fog:false}),world,-52,-.3,0);
   cube(.2,40,100,new T.MeshBasicMaterial({color:0x142048,fog:false}),world,-72,10,0);ball(2,new T.MeshBasicMaterial({color:0xfff6d8,fog:false}),world,-70,14,-9);
-  decorate();
-  zone(n,p=>p.x<-3);}
+  zone(n,p=>p.x<9);}
   {const n=world.children.length;
   // hotel through the west cave: three floors joined by stairs
   for(const y of[2,4])for(const [x0,x1,z0,z1] of[[-31,-14,-17,17],[-14,-11,-17,6],[-14,-11,14,17],[-11,-10,-17,17]])wallAt((x0+x1)/2,y-.08,(z0+z1)/2,x1-x0,.16,z1-z0,0x8a2432);
@@ -345,11 +345,11 @@ function buildMall(){
   cube(1.8,2.3,.1,0x8a6a30,world,-23,1.15,-15.1);
   const mirror=new Reflector(new T.PlaneGeometry(1.6,2.1),{textureWidth:256,textureHeight:336,color:0xaaaaaa});mirror.position.set(-23,1.15,-15);world.add(mirror);
   const draw=mirror.onBeforeRender;mirror.onBeforeRender=(...a)=>{const me=self,v=me.g.visible;me.g.visible=me.head.visible=me.body.visible=true;draw(...a);me.head.visible=me.body.visible=false;me.g.visible=v};
-  zone(n,p=>p.x<-3);}
+  zone(n,p=>p.x<9);}
 }
 function start(map,bosses){const c={map,mode:'Be the monster',bosses,seed:1+Math.floor(Math.random()*1e6)};net({t:'round',cfg:c});reset(c)}
 let lastBoss;
-function lobby(dt,all){const bosses=all.filter(p=>p.vote.boss), voted=bosses.length?bosses:all.filter(p=>p.vote.map);if(!voted.length){left=null;return}
+function lobby(dt,all){const bosses=all.filter(p=>p.vote.boss), voted=bosses.length?bosses:all.filter(p=>p.vote.map);if(!voted.length||(bosses.length&&all.length<2)){left=null;return}
   left??=15;if(voted.length==all.length)left=Math.min(left,4);if((left-=dt)>0)return;const pick=voted[Math.random()*voted.length|0].vote;
   if(!bosses.length)return start(pick.map);
   const others=all.filter(p=>p.id!=lastBoss),pool=others.length?others:all,b=pool[Math.random()*pool.length|0];lastBoss=b.id;
@@ -569,7 +569,7 @@ function hostAI(dt,everyone){
   if(cfg.map=='Mall')return lobby(dt,everyone);
   time+=dt;const alive=everyone.filter(p=>p.st=='alive');
   if(time>5&&!cfg.bosses){mobs.forEach(g=>chase(g,dt,alive));const c=mobs.map(g=>g.position);for(const p of alive)if(c.some(q=>near(p.pos,q)<.9))p.id==me?caught():net({t:'caught',to:p.id})}
-  if(!over&&time>8&&cfg.bosses&&(everyone.length>1&&(!alive.length||!everyone.some(p=>p.st=='monster'))))over=time+6,say(alive.length?'Survivors win!':'The monsters win.');
+  if(!over&&time>8&&cfg.bosses&&(everyone.length<2||!alive.length||!everyone.some(p=>p.st=='monster')))over=time+6,say(alive.length?'Survivors win!':'The monsters win.');
   if(over&&time>over)start('Mall')
 }
 
@@ -713,7 +713,6 @@ if(location.protocol!='file:')(async()=>{
   try{mic=await Promise.race([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}),new Promise(r=>setTimeout(r,8000))])}catch{}
   link(room)})();
 </script></body></html>
-
 
 
 
